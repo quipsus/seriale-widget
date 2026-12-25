@@ -226,6 +226,8 @@
   }
   .usun-btn:hover{ color: #CB704D; text-decoration: underline; }
   .usun-btn.confirm{ color: #CB704D; font-weight: 700; }
+  .dvd-chip{ display:inline-block; vertical-align:middle; font-weight:700; font-size:0.6rem; letter-spacing:.08em;
+    line-height:1; border:1px solid #154565; border-radius:5px; padding:2px 5px; color:#154565; background:#E8EEF2; }
   .dysk-wybor{ position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
   .obejrzane-row{ display:flex; align-items:flex-start; gap: 10px; margin: 10px 0 2px; }
   .obejrzane-row .obej-etykieta{ padding-top: 6px; white-space: nowrap; margin-right: 0; }
@@ -629,7 +631,7 @@
         plakatHtml(r) +
         '<div class="card-main">' +
           '<h3>' + tytulHtml(r) + '</h3>' +
-          '<div class="meta">' + escapeHtml(metaCzesci.join(' · ')) + '</div>' +
+          '<div class="meta">' + escapeHtml(metaCzesci.join(' · ')) + (r.dvd ? (metaCzesci.length ? ' · ' : '') + '<span class="dvd-chip">DVD</span>' : '') + '</div>' +
           kolejnyHtml +
           '<p class="desc">' + escapeHtml(r.opis || '') + '</p>' +
           historiaHtml +
@@ -644,6 +646,7 @@
             escapeHtml(r.dysk || 'wybierz dysk') + (r.rozmiar_gb ? ' · ' + Number(r.rozmiar_gb).toFixed(1) + ' GB' : '') +
             '<select class="dysk-wybor" data-id="' + r.id + '" aria-label="dysk">' +
               ['', 'dysk_0', 'dysk_1', 'dysk_2'].map(o => '<option value="' + o + '"' + (o === (r.dysk || '') ? ' selected' : '') + '>' + (o || '— brak —') + '</option>').join('') +
+              '<option value="__dvd">' + (r.dvd ? '- DVD' : '+ DVD') + '</option>' +
             '</select></label>' +
           (calyObejrzany ? '<div class="kartofel-ob">🍿<span>obejrzany</span></div>' : mamKartofel ? '<button class="kartofel' + (r.do_obejrzenia ? ' on' : '') + '" data-kartofel="' + r.id + '" aria-label="do obejrzenia">' + IKONA_DO + (r.do_obejrzenia ? '<span>do obejrzenia</span>' : '') + '</button>' : '') +
           '<button class="usun-btn' + (usunPotwierdzId === r.id ? ' confirm' : '') + '" data-usun="' + r.id + '">' +
@@ -1051,8 +1054,24 @@
     }
   }
 
+  async function przelaczDvd(id){
+    const r = wszystkieRekordy.find(x => x.id === id);
+    if(!r) return;
+    const stary = Boolean(r.dvd);
+    r.dvd = !stary;
+    renderuj();
+    try{
+      await grist.docApi.applyUserActions([['UpdateRecord', 'Seriale', id, { dvd: r.dvd }]]);
+    } catch(e){
+      r.dvd = stary;
+      renderuj();
+      pokazBlad('nie udało się zmienić znaczka DVD: ' + e.message);
+    }
+  }
+
   async function zmienDysk(sel){
     const id = Number(sel.dataset.id);
+    if(sel.value === '__dvd'){ przelaczDvd(id); return; }
     const r = wszystkieRekordy.find(x => x.id === id);
     if(!r) return;
     const stary = r.dysk || '';
@@ -1163,6 +1182,7 @@
           kraj: tabela.kraj ? tabela.kraj[i] : '',
           status: tabela.status ? tabela.status[i] : '',
           dysk: tabela.dysk ? tabela.dysk[i] : '',
+          dvd: tabela.dvd ? Boolean(tabela.dvd[i]) : false,
           rozmiar_gb: tabela.rozmiar_gb ? tabela.rozmiar_gb[i] : 0,
           opis: tabela.opis ? tabela.opis[i] : '',
           plakat_url: tabela.plakat_url ? tabela.plakat_url[i] : '',
